@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#191932"/><stop offset=".38" stop-color="#68435e"/><stop offset=".67" stop-color="#df806c"/><stop offset="1" stop-color="#f9b481"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffd1a0" stop-opacity=".8"/><stop offset="1" stop-color="#ff9876" stop-opacity="0"/></radialGradient>
+ <linearGradient id="planet" x2=".8" y2="1"><stop stop-color="#f3ad89"/><stop offset=".4" stop-color="#ae6e77"/><stop offset="1" stop-color="#403047"/></linearGradient>
+ <linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#774754"/><stop offset="1" stop-color="#302438"/></linearGradient>
+ <linearGradient id="front" x2=".8" y2="1"><stop stop-color="#482c3a"/><stop offset="1" stop-color="#151724"/></linearGradient>
+ <clipPath id="disc"><circle cx="1130" cy="227" r="143"/></clipPath>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v700H0z"/>
+<ellipse cx="1110" cy="390" rx="490" ry="270" fill="url(#glow)"/>
+<g fill="#fbe1d1" opacity=".65">
+<circle cx="782" cy="55" r="1.5"/><circle cx="948" cy="41" r="1.4"/><circle cx="1331" cy="68" r="2"/><circle cx="1461" cy="115" r="1.3"/><circle cx="1556" cy="48" r="1.4"/><circle cx="848" cy="104" r="1"/><circle cx="1017" cy="70" r="1"/><circle cx="1267" cy="31" r="1"/><circle cx="1399" cy="159" r="1"/><circle cx="1500" cy="201" r="1.2"/><circle cx="718" cy="140" r="1"/>
+</g>
+<circle cx="1130" cy="227" r="145" fill="#ffd0a2" opacity=".2"/>
+<circle cx="1130" cy="227" r="143" fill="url(#planet)"/>
+<g clip-path="url(#disc)" fill="none" stroke="#e8a08a" opacity=".35">
+<path d="M965 157q145 53 330 3M960 177q170 53 340 3M963 205q148 46 334 0M966 224q140 45 330 6M976 250q150 41 310 1M994 281q130 32 273 0M1009 300q120 30 236 0" stroke-width="5"/>
+<path d="M981 166q135 44 308 4M970 196q140 43 325 4M973 237q150 38 315 4" stroke-width="2"/>
+</g>
+<ellipse cx="1130" cy="236" rx="230" ry="28" transform="rotate(-13 1130 236)" fill="none" stroke="#f1aa87" stroke-width="8" opacity=".7"/>
+<ellipse cx="1130" cy="236" rx="244" ry="33" transform="rotate(-13 1130 236)" fill="none" stroke="#f1aa87" stroke-width="2" opacity=".55"/>
+<path d="M0 364 105 346 184 362 255 329 323 345 408 316 480 350 550 328 622 344 703 313 769 347 850 302 895 321 954 284 1015 326 1083 300 1148 336 1200 309 1260 326 1338 274 1394 305 1464 276 1518 310 1600 281V700H0Z" fill="#a56264"/>
+<path d="M0 407 112 377 199 395 307 356 383 386 462 360 535 378 628 338 687 368 756 341 825 372 913 325 968 347 1040 311 1105 362 1174 334 1245 361 1327 317 1382 339 1441 305 1510 337 1600 304V700H0Z" fill="url(#ridge)"/>
+<g fill="#d08071" opacity=".35">
+<path d="m1040 311-39 50 43-23 21 22-11-28 43 29z"/><path d="m1441 305-36 36 40-15 47 31-24-35z"/><path d="m913 325-54 48 60-26 29 20z"/><path d="m1327 317-55 45 59-27 43 25z"/>
+</g>
+<path d="M0 451 130 422 258 449 390 414 489 436 608 403 715 425 801 391 910 421 1020 392 1097 417 1192 383 1267 398 1360 362 1450 383 1530 355 1600 372V700H0Z" fill="#563441"/>
+<path d="M0 503 150 479 305 490 446 464 560 482 696 449 797 460 915 427 1027 449 1130 412 1235 428 1330 402 1436 420 1525 389 1600 401V700H0Z" fill="url(#front)"/>
+<path d="M0 570q220-55 438-24t416-26q177-45 293-35t257-24q100-30 196-17v256H0z" fill="#30212d"/>
+<path d="M0 634q205-42 431-24t421-35q160-36 294-30t263-36q91-22 191-25v216H0z" fill="#191924"/>
+<path d="M1050 607q124-32 241-46t309-44" fill="none" stroke="#76434a" stroke-width="2" opacity=".65"/>
+<!-- lone traveler -->
+<g fill="#171721" stroke="#171721" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="1304" cy="543" rx="24" ry="4" opacity=".6"/>
+<circle cx="1303" cy="483" r="7"/>
+<path d="M1298 491q-9 8-9 26l-8 13 18-5 7-11 8 13 10 3-9-18-4-17z"/>
+<path d="m1297 523-3 18m15-18 5 18" fill="none" stroke-width="6"/>
+<path d="m1294 499-10 20m27-20 9 18" fill="none" stroke-width="5"/>
+</g>
+<path d="M0 0h1600v700H0z" filter="url(#grain)" opacity=".09" style="mix-blend-mode:soft-light"/>
+</svg>
