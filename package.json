@@ -1,0 +1,12 @@
+{
+  "name": "film-uz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Film.uz kino va seriallar katalogi",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -6,7 +6,8 @@
   let favorites = [];
   try { favorites = JSON.parse(localStorage.getItem('filmuz-favorites') || '[]'); } catch {}
   if (!Array.isArray(favorites)) favorites = [];
-  let page = 'home', genre = 'Barchasi', sort = 'default', slide = 0, objectUrl = null, toastTimer;
+  let page = 'home', genre = '', kind = 'all', sort = 'views', direction=-1, slide = 0, toastTimer;
+  let watchId='', watchSeason=1, watchEpisode=1, visible=60;
   const featured = ['dune-part-two','the-batman','interstellar'];
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = name => {
@@ -17,11 +18,18 @@
     };
     return '<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[name]+'</svg>';
   };
-  const get = id => catalog.find(item => item.id === id);
+  const catalogById = new Map(catalog.map(item=>[item.id,item]));
+  const get = id => catalogById.get(id);
   const saved = id => favorites.includes(id);
-  const itemGenres = item => Array.isArray(item.genres) && item.genres.length ? item.genres : [item.genre];
-  const hasGenre = (item, name) => name==='Barchasi' || itemGenres(item).includes(name);
-  const meta = item => '<div class="meta"><span class="rating">★ '+item.rating.toFixed(1)+'</span><span>•</span><span>'+item.year+'</span><span>•</span><span>'+esc(item.genre)+'</span>'+(item.age?'<span class="age">'+esc(item.age)+'</span>':'')+'</div>';
+  const genreSlug = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f'’‘ʼʻ`]/g,'').trim().toLowerCase().replace(/\s+/g,'-');
+  const labels = {'qorqinchli':'Qo‘rqinchli'};
+  const genreLabel = value => labels[genreSlug(value)] || String(value || '').trim();
+  const itemGenres = item => [...new Set([item.genre,...(Array.isArray(item.genres)?item.genres:[])].filter(Boolean).map(genreLabel))];
+  const allGenres = [...new Map(catalog.map(x=>genreLabel(x.genre)).filter(Boolean).map(g=>[genreSlug(g),g])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'uz'));
+  // Katalog filtri faqat asosiy janrni hisobga oladi.
+  const hasGenre = (item, slug) => genreSlug(item.genre)===slug;
+  const rating = item => Number.isFinite(item.rating) && item.rating>0 ? item.rating.toFixed(1) : '';
+  const meta = item => '<div class="meta">'+(rating(item)?'<span class="rating">★ '+rating(item)+'</span><span>•</span>':'')+'<span>'+item.year+'</span><span>•</span><span>'+esc(genreLabel(item.genre))+'</span>'+(item.age?'<span class="age">'+esc(item.age)+'</span>':'')+'</div>';
   function toast(message) {
     const el = document.querySelector('#toast');
     el.textContent = message; el.classList.add('show');
@@ -32,7 +40,7 @@
     favorites = saved(id) ? favorites.filter(x => x !== id) : [...favorites,id];
     try { localStorage.setItem('filmuz-favorites', JSON.stringify(favorites)); } catch { toast('Saqlash imkoni cheklangan'); return; }
     toast(saved(id) ? 'Sevimlilarga qo‘shildi' : 'Sevimlilardan olindi');
-    render();
+    if(page!=='watch') render();
     document.querySelectorAll('[data-fav]').forEach(b => {
       const isSaved = saved(b.dataset.fav);
       b.classList.toggle('saved',isSaved);
@@ -42,9 +50,9 @@
     });
   }
   function card(item) {
-    return '<article class="card"><button class="poster-button" data-detail="'+item.id+'" aria-label="'+esc(item.title)+' haqida"><img loading="lazy" src="'+esc(item.poster)+'" alt=""><span class="card-badge">★ '+item.rating.toFixed(1)+'</span></button>'+
+    return '<article class="card" data-watch="'+item.id+'"><button class="poster-button" data-play="'+item.id+'" aria-label="'+esc(item.title)+' ni tomosha qilish"><img loading="lazy" src="'+esc(item.poster)+'" alt="">'+(rating(item)?'<span class="card-badge">IMDb ★ '+rating(item)+'</span>':'')+'<span class="poster-play" aria-hidden="true">▶</span></button>'+
       '<button class="card-favorite '+(saved(item.id)?'saved':'')+'" data-fav="'+item.id+'" aria-label="Sevimlilarga qo‘shish yoki olish" aria-pressed="'+saved(item.id)+'">'+(saved(item.id)?'♥':'♡')+'</button>'+
-      '<span class="card-title">'+esc(item.title)+'</span><span class="card-meta">'+item.year+' · '+esc(item.genre)+'</span></article>';
+      '<button class="card-title title-play" data-play="'+item.id+'">'+esc(item.title)+'</button><span class="card-meta">'+item.year+' · '+esc(genreLabel(item.genre))+'</span>'+'<span class="card-views">◉ '+views.count(item.id).toLocaleString('uz')+' ko‘rish</span>'+'</article>';
   }
   function section(title, items, link, target) {
     return '<section class="section"><div class="section-head"><h2>'+title+'</h2><a class="text-link" href="#'+target+'">'+link+' →</a></div><div class="cards">'+items.map(card).join('')+'</div></section>';
@@ -58,98 +66,210 @@
       '<div class="hero-bottom" aria-label="Tavsiyalar">'+featured.map((id,i)=>'<button class="slide-dot '+(i===slide?'active':'')+'" data-slide="'+i+'" aria-label="'+esc(get(id).title)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+'</div></section>';
   }
   function home() {
+    const hasViews=type=>catalog.some(x=>x.type===type && views.count(x.id)>0);
+    const popular=type=>byMetric(catalog.filter(x=>x.type===type),hasViews(type)?'views':'rating').slice(0,12);
     return hero()+'<div class="content">'+
-      section('Mashhur kinolar',catalog.filter(x=>x.type==='movie').slice(0,6),'Barchasi','movies')+
-      section('Mashhur seriallar',catalog.filter(x=>x.type==='series').slice(0,6),'Barchasi','series')+
+      section('Yangi kinolar',catalog.filter(x=>x.type==='movie' && x.batch===6).slice(0,12),'Barchasi','movies')+
+      section('Yangi seriallar',catalog.filter(x=>x.type==='series' && x.batch===6).slice(0,12),'Barchasi','series')+
+      section(hasViews('movie')?'Eng ko‘p ko‘rilgan kinolar':'Yuqori reytingli kinolar',popular('movie'),'Barchasi','movies')+
+      section(hasViews('series')?'Eng ko‘p ko‘rilgan seriallar':'Yuqori reytingli seriallar',popular('series'),'Barchasi','series')+
       section('Yana kinolar',catalog.filter(x=>x.type==='movie').slice(6,18),'Barchasi','movies')+
       section('Yana seriallar',catalog.filter(x=>x.type==='series').slice(6,18),'Barchasi','series')+
+      section('Yangi dramalar',catalog.filter(x=>x.batch===4 && hasGenre(x,'drama')).slice(0,12),'Janrni ochish','genre/drama')+
       section('Yangi qo‘shilgan kinolar',catalog.filter(x=>x.type==='movie' && x.batch===3).slice(0,12),'Barchasi','movies')+
       section('Yangi qo‘shilgan seriallar',catalog.filter(x=>x.type==='series' && x.batch===3).slice(0,12),'Barchasi','series')+'</div>';
   }
+  const views=window.FilmViews;
+  function value(item,key) {
+ return key==='views'?views.count(item.id):key==='rating'?(item.rating||0):(Number(item.year)||0);
+}
+  function byMetric(items,key,dir=-1) {
+ return [...items].sort((a,b)=>{
+   const av=value(a,key), bv=value(b,key);
+   if(key==='rating' && (!av || !bv) && av!==bv) return av? -1:1;
+   return dir*(av-bv) || a.title.localeCompare(b.title,'uz') || a.id.localeCompare(b.id);
+ });
+}
+  function sorted(items) { return byMetric(items,sort,direction); }
+  function sortControl(items=catalog) {
+ const options=[['year','Sana','◷','Chiqqan yili'],['rating','IMDb reytingi','☆','IMDb reytingi'],['views','Ko‘rishlar','◉','Saytdagi ochilishlar']];
+ const hasViews=items.some(x=>views.count(x.id)>0);
+ const note=sort==='views'
+   ? (hasViews?(views.mode==='local'?'Shu brauzerdagi ochilishlar bo‘yicha. Teng sonlarda nom bo‘yicha.':'Saytdagi ochilishlar bo‘yicha. Teng sonlarda nom bo‘yicha.'):'Hali ko‘rishlar qayd etilmagan. Hozir nom bo‘yicha tartiblangan.')
+   : sort==='rating'?'IMDb reytingi bo‘yicha tartiblangan.':'Chiqqan yil bo‘yicha tartiblangan.';
+ return '<div class="sort-group"><nav class="sort-controls" aria-label="Saralash">'+options.map(([key,label,icon,hint])=>
+   '<button type="button" class="sort-chip '+(sort===key?'active':'')+'" data-sort="'+key+'" aria-pressed="'+(sort===key)+'" title="'+hint+'">'+
+   '<span aria-hidden="true">'+icon+'</span> '+label+(sort===key?' <span aria-hidden="true">'+(direction<0?'↓':'↑')+'</span>':'')+'</button>').join('')+'</nav>'+
+   '<small class="sort-note">'+note+'</small></div>';
+}
+  function genreLinks(items=catalog,scope='') {
+    return '<nav class="genre-links" aria-label="Janr tanlash">'+
+      (scope?'<a class="genre-link '+(!genre?'active':'')+'" href="#'+scope+'" '+(!genre?'aria-current="page"':'')+'>Barchasi</a>':'')+
+      allGenres.filter(([s])=>items.some(x=>hasGenre(x,s))).map(([s,label])=>
+        '<a class="genre-link '+(scope&&genre===s?'active':'')+'" href="#'+(scope?scope+'/genre/':'genre/')+encodeURIComponent(s)+'" '+(scope&&genre===s?'aria-current="page"':'')+'>'+esc(label)+'</a>').join('')+'</nav>';
+  }
+  const moreButton = () => '<div class="load-more"><button class="secondary" data-more>Yana ko‘rsatish</button></div>';
   function listing() {
-    const items = page === 'favorites' ? catalog.filter(x=>saved(x.id)) : catalog.filter(x=>x.type === (page==='movies'?'movie':'series'));
-    const genres = ['Barchasi',...new Set(items.flatMap(itemGenres))];
-    genres.splice(1,genres.length-1,...genres.slice(1).sort((a,b)=>a.localeCompare(b,'uz')));
-    if (!genres.includes(genre)) genre='Barchasi';
-    const filtered = items.filter(x=>hasGenre(x,genre));
-    if (sort==='rating') filtered.sort((a,b)=>b.rating-a.rating);
-    if (sort==='year') filtered.sort((a,b)=>b.year-a.year);
-    if (sort==='name') filtered.sort((a,b)=>a.title.localeCompare(b.title,'uz'));
-    const title = {movies:'Kinolar',series:'Seriallar',favorites:'Sevimlilar'}[page];
-    const subtitle = {movies:'Kino katalogini janr bo‘yicha tanlang.',series:'Seriallar va ularning fasllarini ko‘ring.',favorites:'Siz saqlagan kino va seriallar.'}[page];
-    return '<div class="content"><div class="page-heading"><span class="eyebrow">Katalog</span><h1 class="page-title">'+title+'</h1><p>'+subtitle+' · '+items.length+' ta</p></div>'+
-      '<div class="catalog-filters"><label for="genre-select">Janr bo‘yicha<select id="genre-select">'+genres.map(g=>'<option value="'+esc(g)+'" '+(genre===g?'selected':'')+'>'+esc(g)+' ('+(g==='Barchasi'?items.length:items.filter(x=>hasGenre(x,g)).length)+')</option>').join('')+'</select></label>'+
-      '<label for="sort">Saralash<select id="sort"><option value="default">Standart</option><option value="rating">Reyting bo‘yicha</option><option value="year">Yil bo‘yicha</option><option value="name">Nom bo‘yicha</option></select></label><span class="filter-count">'+filtered.length+' ta natija</span></div>'+
-      (filtered.length?'<div class="cards">'+filtered.map(card).join('')+'</div>':'<p class="empty">Hozircha hech narsa topilmadi.</p>')+'</div>';
+    const items=page==='favorites'?catalog.filter(x=>saved(x.id)):catalog.filter(x=>x.type===(page==='movies'?'movie':'series'));
+    const filtered=genre?items.filter(x=>hasGenre(x,genre)):items;
+    const title={movies:'Kinolar',series:'Seriallar',favorites:'Sevimlilar'}[page];
+    const label=allGenres.find(([s])=>s===genre)?.[1];
+    return '<div class="content catalog-page"><div class="page-heading"><span class="eyebrow">Katalog</span><h1 class="page-title">'+title+'</h1><p>'+items.length+' ta asar</p></div>'+
+      (page==='favorites'?'':'<section class="genre-panel"><div class="genre-panel-head"><h2>Janrlar</h2><span>Asosiy janr bo‘yicha</span></div>'+genreLinks(items,page)+'</section>')+
+      '<div class="catalog-toolbar"><div><h2>'+esc(label||'Barcha asarlar')+'</h2><span class="filter-count">'+filtered.length+' ta natija</span></div>'+sortControl(filtered)+'</div>'+
+      (filtered.length?'<div class="cards">'+sorted(filtered).slice(0,visible).map(card).join('')+'</div>'+(filtered.length>visible?moreButton():''):'<p class="empty">Hozircha hech narsa topilmadi.</p>')+'</div>';
+  }
+  function watchPage() {
+    const item=get(watchId);
+    if(!item) return '<div class="content"><h1>Asar topilmadi</h1><a class="text-link" href="#home">Bosh sahifa</a></div>';
+    const series=item.type==='series';
+    return '<div class="content watch-page"><a class="watch-back" href="#'+(series?'series':'movies')+'">← '+(series?'Seriallar':'Kinolar')+' katalogi</a>'+
+      '<div class="watch-stage" id="watch-stage"></div>'+
+      (series?'<div class="watch-episodes"><label>Fasl <input id="watch-season" type="number" min="1" max="'+(item.seasons||999)+'" value="'+watchSeason+'"></label>'+
+        '<label>Qism <input id="watch-episode" type="number" min="1" max="'+(item.episodeCounts?.[watchSeason]||item.episodes||9999)+'" value="'+watchEpisode+'"></label></div>':'')+
+      '<div class="watch-info"><img class="watch-poster" src="'+esc(item.poster)+'" alt=""><div><span class="eyebrow">'+(series?'Serial':'Kino')+'</span><h1>'+esc(item.title)+'</h1>'+meta(item)+
+      (item.description?'<p>'+esc(item.description)+(item.descriptionLanguage==='en'?' <small>(inglizcha tavsif)</small>':'')+'</p>':'')+
+      '<div class="actions"><button class="secondary" data-fav="'+item.id+'">'+icon('heart')+(saved(item.id)?' Saqlangan':' Sevimlilarga')+'</button>'+
+      '<button class="secondary" data-detail="'+item.id+'">'+icon('info')+' Batafsil</button></div></div></div></div>';
+  }
+  function renderWatchStage() {
+    const stage=document.querySelector('#watch-stage'), item=get(watchId);
+    if(page!=='watch' || !stage || !item) return;
+    const source=window.FilmPlayer.getSource(item,watchSeason,watchEpisode);
+    const old=stage.querySelector('video');
+    if(old) { old.pause(); old.removeAttribute('src'); old.load(); }
+    stage.replaceChildren();
+    if(source) {
+      const video=document.createElement('video');
+      video.controls=true; video.playsInline=true; video.src=source;
+      stage.append(video); video.play().catch(()=>{});
+      video.addEventListener('error',()=>{
+        if(stage.contains(video)) stage.innerHTML='<div class="watch-message">Video ochilmadi. Fayl yo‘lini tekshiring. <button class="primary" data-open-player>Videoni ulash</button></div>';
+      },{once:true});
+      return;
+    }
+    const art=document.createElement('img'); art.src=item.backdrop; art.alt=''; art.className='watch-backdrop';
+    stage.append(art);
+    const message=document.createElement('div'); message.className='watch-message';
+    message.innerHTML='<strong>To‘liq video hali ulanmagan</strong><span>Qurilmangizdagi videoni tanlab ulang.</span><button class="primary" data-open-player>'+icon('play')+' Videoni ulash</button>';
+    stage.append(message);
+  }
+  function genresPage() {
+    return '<div class="content"><div class="page-heading"><span class="eyebrow">Katalog</span><h1 class="page-title">Janrlar</h1><p>Har bir asar bitta asosiy janrda ko‘rsatiladi. Qo‘shimcha teglar tafsilotlarda mavjud.</p></div>'+
+      '<div class="genre-grid">'+allGenres.map(([s,label])=>{
+        const matches=catalog.filter(x=>hasGenre(x,s));
+        return '<a class="genre-tile" href="#genre/'+encodeURIComponent(s)+'"><strong>'+esc(label)+'</strong><span>'+matches.filter(x=>x.type==='movie').length+' ta kino · '+matches.filter(x=>x.type==='series').length+' ta serial</span></a>';
+      }).join('')+'</div></div>';
+  }
+  function genrePage() {
+    const label=allGenres.find(([s])=>s===genre)?.[1];
+    if(!label) return '<div class="content"><h1>Janr topilmadi</h1><a class="text-link" href="#genres">Barcha janrlar →</a></div>';
+    const matches=catalog.filter(x=>hasGenre(x,genre));
+    const movies=sorted(matches.filter(x=>x.type==='movie'));
+    const series=sorted(matches.filter(x=>x.type==='series'));
+    const group=(name,items)=>'<section class="section"><div class="section-head"><h2>'+name+' ('+items.length+')</h2></div>'+
+      (items.length?'<div class="cards">'+items.slice(0,visible).map(card).join('')+'</div>':'<p class="empty">Bu janrda hozircha asar yo‘q.</p>')+'</section>';
+    return '<div class="content"><div class="page-heading"><a class="text-link" href="#genres">← Barcha janrlar</a><h1 class="page-title">'+esc(label)+'</h1><p>'+movies.length+' ta kino · '+series.length+' ta serial</p></div>'+
+      '<div class="catalog-filters">'+sortControl(matches)+'</div>'+
+      (kind==='series'?'':group('Kinolar',movies))+(kind==='movie'?'':group('Seriallar',series))+((kind!=='series'&&movies.length>visible)||(kind!=='movie'&&series.length>visible)?moreButton():'')+'</div>';
   }
   function render() {
-    app.innerHTML = page==='home' ? home() : listing();
+    app.innerHTML = page==='home' ? home() : page==='genres' ? genresPage() : page==='genre' ? genrePage() : page==='watch' ? watchPage() : listing();
+    if(page==='watch') {
+      renderWatchStage();
+      const id=watchId;
+      window.FilmPlayer.ready.then(()=>{if(page==='watch' && watchId===id && window.FilmPlayer.getSource(get(id),watchSeason,watchEpisode) && !document.querySelector('#watch-stage video')) renderWatchStage();});
+    }
     document.querySelectorAll('[data-nav]').forEach(a => {
-      a.classList.toggle('active',a.dataset.nav===page);
-      if (a.dataset.nav===page) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+      const active=a.dataset.nav===page || (page==='genre' && a.dataset.nav==='genres') ||
+        (page==='watch' && a.dataset.nav===(get(watchId)?.type==='series'?'series':'movies'));
+      a.classList.toggle('active',active);
+      if (active) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
-    const select = document.querySelector('#sort'); if (select) select.value = sort;
   }
   function route() {
     const next = location.hash.slice(1);
-    page = ['home','movies','series','favorites'].includes(next) ? next : 'home';
-    genre='Barchasi'; sort='default'; render(); window.scrollTo(0,0);
+    if(next.startsWith('watch/')) {
+      page='watch';
+      try { watchId=decodeURIComponent(next.slice(6)); } catch { watchId=''; }
+      watchSeason=1; watchEpisode=1; genre='';
+    } else if(/^(movies|series)\/genre\//.test(next)) {
+      const [scope,,slug]=next.split('/');
+      page=scope;
+      try { genre=decodeURIComponent(slug||''); } catch { genre=''; }
+    } else if(next.startsWith('genre/')) {
+      page='genre';
+      try { genre=decodeURIComponent(next.slice(6)); } catch { genre=''; }
+    } else {
+      page=['home','movies','series','favorites','genres'].includes(next)?next:'home'; genre='';
+    }
+    kind='all'; sort='views'; direction=-1; visible=60; render();
+    if(page==='watch' && get(watchId)) views.record(watchId);
+    window.scrollTo(0,0);
   }
   function results() {
     const q = document.querySelector('#search-input').value.trim().toLocaleLowerCase();
     const items = q ? catalog.filter(x=>(x.title+' '+itemGenres(x).join(' ')).toLocaleLowerCase().includes(q)) : catalog.slice(0,5);
-    document.querySelector('#search-results').innerHTML = items.length ? items.map(x=>
-      '<button class="result" data-detail="'+x.id+'"><img src="'+esc(x.poster)+'" alt=""><span><strong>'+esc(x.title)+'</strong><small>'+x.year+' · '+(x.type==='movie'?'Kino':'Serial')+'</small></span></button>').join('') : '<p class="empty">Hech narsa topilmadi.</p>';
+    document.querySelector('#search-results').innerHTML = items.length ? items.slice(0,60).map(x=>
+      '<button class="result" data-play="'+x.id+'"><img src="'+esc(x.poster)+'" alt=""><span><strong>'+esc(x.title)+'</strong><small>'+x.year+' · '+(x.type==='movie'?'Kino':'Serial')+'</small></span></button>').join('')+(items.length>60?'<p class="empty">Birinchi 60 ta natija. Qidiruvni aniqlashtiring.</p>':'') : '<p class="empty">Hech narsa topilmadi.</p>';
   }
   function openDetail(id, play=false) {
     const item = get(id); if (!item) return;
     if (search.open) search.close();
-    cleanPlayer();
     document.querySelector('#detail-content').innerHTML =
       '<div class="detail-art" style="background-image:url('+esc(item.backdrop)+')"><button class="icon-button" data-close="detail-dialog" aria-label="Yopish">×</button></div>'+
-      '<div class="detail-copy"><h2>'+esc(item.title)+'</h2>'+meta(item)+'<p>'+esc(item.description)+'</p>'+
-      (item.type==='series'?'<p>'+item.seasons+' fasl mavjud</p>':'')+
+      '<div class="detail-copy"><h2>'+esc(item.title)+'</h2>'+meta(item)+(item.description?'<p>'+esc(item.description)+(item.descriptionLanguage==='en'?' <small>(inglizcha tavsif)</small>':'')+'</p>':'')+
+      '<p>Janrlar: '+itemGenres(item).map(esc).join(' · ')+'</p>'+
+      (item.type==='series' && item.seasons?'<p>'+item.seasons+' fasl mavjud</p>':'')+
       '<p><a class="text-link" href="'+esc(item.source)+'" target="_blank" rel="noopener noreferrer">IMDb sahifasi ↗</a></p>'+
       '<div class="actions"><button class="primary" data-play="'+id+'">'+icon('play')+' Tomosha qilish</button><button class="secondary" data-fav="'+id+'">'+icon('heart')+(saved(id)?' Saqlangan':' Sevimlilarga')+'</button></div><div id="player-slot"></div></div>';
     if (!detail.open) detail.showModal();
-    if (play) showPlayer(item);
-  }
-  function cleanPlayer() {
-    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl=null; }
-  }
-  function showPlayer(item) {
-    cleanPlayer();
-    const slot = document.querySelector('#player-slot');
-    if (!slot) return;
-    let episode = '';
-    if (item.type==='series') {
-      episode = '<div class="filters"><label>Fasl <select id="season">'+Array.from({length:item.seasons},(_,i)=>'<option>'+(i+1)+'</option>').join('')+'</select></label><label>Qism <select id="episode">'+Array.from({length:item.episodes},(_,i)=>'<option>'+(i+1)+'</option>').join('')+'</select></label></div>';
-    }
-    slot.innerHTML = '<div class="player-area">'+episode+'<label for="video-file">Demo rejimi: qurilmangizdan video fayl tanlang.</label><input id="video-file" type="file" accept="video/*"><video controls playsinline hidden></video></div>';
-    slot.scrollIntoView({behavior:'smooth',block:'nearest'});
+    if (play) window.FilmPlayer.open(item);
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button');
+    if(!b) {
+      const card=e.target.closest('[data-watch]');
+      if(card) location.hash='watch/'+encodeURIComponent(card.dataset.watch);
+      return;
+    }
     if (b.id==='open-search') { document.querySelector('#search-input').value=''; results(); search.showModal(); document.querySelector('#search-input').focus(); }
+    else if (b.dataset.sort) {
+      if(sort===b.dataset.sort) direction*=-1; else { sort=b.dataset.sort; direction=-1; }
+      visible=60; render();
+      document.querySelector('[data-sort="'+sort+'"]')?.focus();
+    }
+    else if (b.hasAttribute('data-more')) { visible+=60; render(); }
     else if (b.dataset.close) document.getElementById(b.dataset.close).close();
     else if (b.dataset.slide!==undefined) { slide=Number(b.dataset.slide); render(); }
-    else if (b.dataset.genre) { genre=b.dataset.genre; render(); }
     else if (b.dataset.fav) toggleFavorite(b.dataset.fav);
     else if (b.dataset.detail) openDetail(b.dataset.detail);
     else if (b.dataset.play) {
-      if (detail.open) showPlayer(get(b.dataset.play)); else openDetail(b.dataset.play,true);
+      if (search.open) search.close();
+      if (detail.open) detail.close();
+      location.hash='watch/'+encodeURIComponent(b.dataset.play);
+    }
+    else if(b.hasAttribute('data-open-player')) {
+      document.querySelector('#watch-stage video')?.pause();
+      window.FilmPlayer.open(get(watchId),watchSeason,watchEpisode);
     }
   });
   document.addEventListener('input', e => { if(e.target.id==='search-input') results(); });
   document.addEventListener('change', e => {
-    if (e.target.id==='sort') { sort=e.target.value; render(); }
-    if (e.target.id==='genre-select') { genre=e.target.value; render(); }
-    if (e.target.id==='video-file' && e.target.files[0]) {
-      cleanPlayer(); objectUrl=URL.createObjectURL(e.target.files[0]);
-      const video=document.querySelector('.player-area video'); video.src=objectUrl; video.hidden=false;
+    if(page==='watch' && (e.target.id==='watch-season' || e.target.id==='watch-episode')) {
+      const n=Math.min(Number(e.target.max)||9999,Math.max(1,Math.floor(Number(e.target.value)||1)));
+      e.target.value=String(n);
+      if(e.target.id==='watch-season') { watchSeason=n; watchEpisode=1; render(); }
+      else { watchEpisode=n; renderWatchStage(); }
     }
   });
-  detail.addEventListener('close',cleanPlayer);
+  window.addEventListener('filmvideochange',()=>{if(page==='watch') renderWatchStage();});
   [search,detail].forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close();}));
+  document.addEventListener('error',e=>{
+    const img=e.target;
+    if(img?.tagName==='IMG' && !img.dataset.fallback) { img.dataset.fallback='1'; img.src='assets/poster-placeholder.svg'; }
+  },true);
+  window.addEventListener('filmviewschange',()=>{ if(page!=='watch') render(); });
+  views.ready.then(()=>{ if(page!=='watch') render(); });
   window.addEventListener('hashchange',route); route();
 })();
