@@ -64,44 +64,31 @@
       '<p>'+esc(item.description||'')+'</p><div class="actions"><button class="primary" data-play="'+item.id+'">'+icon('play')+' Tomosha qilish</button>'+
       '<button class="secondary" data-detail="'+item.id+'">'+icon('info')+' Batafsil</button></div>';
   }
-  function heroControls() {
-    const start=Math.min(Math.max(slide-2,0),Math.max(featured.length-5,0));
-    const dots=Array.from({length:Math.min(5,featured.length)},(_,i)=>start+i);
-    return '<button class="hero-control" data-hero-control="prev" aria-label="Oldingi asar">‹</button>'+
-      dots.map(i=>'<button class="slide-dot '+(i===slide?'active':'')+'" data-slide="'+i+'" aria-label="'+esc(get(featured[i]).title)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+
-      '<button class="hero-control" data-hero-control="next" aria-label="Keyingi asar">›</button>'+
-      '<span class="hero-count">'+(slide+1)+' / '+featured.length+'</span>'+
-      '<button class="hero-control hero-pause" data-hero-control="pause" aria-label="'+(heroPaused?'Aylantirishni davom ettirish':'Aylantirishni to‘xtatish')+'">'+(heroPaused?'Davom':'Pauza')+'</button>';
-  }
   function hero() {
     const item=get(featured[slide]);
     return '<section class="hero" aria-label="Tavsiyalar">'+
       '<div class="hero-art hero-layer is-visible" style="background-image:url('+esc(item.backdrop)+')"></div>'+
       '<div class="hero-art hero-layer" aria-hidden="true"></div>'+
-      '<div class="hero-inner">'+heroContent(item)+'</div>'+
-      '<div class="hero-bottom" role="group" aria-label="Tavsiyalarni boshqarish">'+heroControls()+'</div></section>';
+      '<div class="hero-inner">'+heroContent(item)+'</div></section>';
   }
   const HERO_DELAY=4000;
-  let heroTimer, heroRequest=0;
+  let heroTimer,heroRequest=0;
   const failedHeroSlides=new Set();
-  let heroPaused=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
   function scheduleHero() {
     clearTimeout(heroTimer);
-    const hero=document.querySelector('.hero');
-    if(page!=='home'||!hero||heroPaused||document.hidden||failedHeroSlides.size>=featured.length-1||
-      (hero.contains(document.activeElement)&&document.activeElement?.matches(':focus-visible')))return;
+    if(page!=='home'||document.hidden||failedHeroSlides.size>=featured.length-1||!document.querySelector('.hero'))return;
     heroTimer=setTimeout(()=>goToSlide(slide+1),HERO_DELAY);
   }
-  function goToSlide(index,manual=false) {
+  function goToSlide(index) {
     if(page!=='home')return;
-    const next=(index+featured.length)%featured.length;
+    const next=((index%featured.length)+featured.length)%featured.length;
     if(next===slide){scheduleHero();return;}
     if(failedHeroSlides.has(next)){
-      if(failedHeroSlides.size<featured.length-1)goToSlide(next+1,manual);
+      if(failedHeroSlides.size<featured.length-1)goToSlide(next+1);
       else scheduleHero();
       return;
     }
-    const item=get(featured[next]),request=++heroRequest, image=new Image();
+    const item=get(featured[next]),request=++heroRequest,image=new Image();
     clearTimeout(heroTimer);
     image.onload=()=>{
       if(request!==heroRequest||page!=='home')return;
@@ -109,19 +96,15 @@
       const layers=[...hero.querySelectorAll('.hero-layer')];
       const current=layers.find(el=>el.classList.contains('is-visible')),target=layers.find(el=>el!==current);
       if(!current||!target)return;
-      const focus=document.activeElement;
-      const control=manual&&hero.contains(focus)?focus?.dataset?.heroControl:null;
-      const dot=manual&&hero.contains(focus)&&focus?.dataset?.slide!==undefined;
+      const inner=hero.querySelector('.hero-inner'),focus=document.activeElement;
+      const focusedAction=inner.contains(focus)?(focus?.dataset?.play?'play':focus?.dataset?.detail?'detail':null):null;
       target.style.backgroundImage='url('+JSON.stringify(item.backdrop)+')';
       target.classList.add('is-visible');current.classList.remove('is-visible');
-      slide=next;
-      hero.querySelector('.hero-inner').innerHTML=heroContent(item);
-      const controls=hero.querySelector('.hero-bottom');controls.innerHTML=heroControls();
-      if(control)controls.querySelector('[data-hero-control="'+control+'"]')?.focus({preventScroll:true});
-      else if(dot)controls.querySelector('[data-slide="'+slide+'"]')?.focus({preventScroll:true});
+      slide=next;inner.innerHTML=heroContent(item);
+      if(focusedAction)inner.querySelector('[data-'+focusedAction+']')?.focus({preventScroll:true});
       preloadHero();scheduleHero();
     };
-    image.onerror=()=>{if(request===heroRequest){failedHeroSlides.add(next);if(manual)scheduleHero();else goToSlide(next+1);}};
+    image.onerror=()=>{if(request===heroRequest){failedHeroSlides.add(next);goToSlide(next+1);}};
     image.src=item.backdrop;
   }
   function preloadHero() {
@@ -129,13 +112,6 @@
       const img=new Image();img.src=get(featured[(slide+offset)%featured.length]).backdrop;
     }
   }
-  function toggleHeroPause() {
-    heroPaused=!heroPaused;
-    const controls=document.querySelector('.hero-bottom');
-    if(controls){controls.innerHTML=heroControls();controls.querySelector('[data-hero-control="pause"]')?.focus({preventScroll:true});}
-    scheduleHero();
-  }
-
   function recent(type='all') {
  const year=new Date().getFullYear();
  return catalog.filter(x=>(type==='all'||x.type===type)&&Number(x.year)>=year-2&&Number(x.year)<=year);
@@ -368,10 +344,6 @@
       document.querySelector('[data-sort="'+sort+'"]')?.focus();
     }
     else if (b.dataset.close) document.getElementById(b.dataset.close).close();
-    else if (b.dataset.slide!==undefined) goToSlide(Number(b.dataset.slide),true);
-    else if (b.dataset.heroControl==='prev') goToSlide(slide-1,true);
-    else if (b.dataset.heroControl==='next') goToSlide(slide+1,true);
-    else if (b.dataset.heroControl==='pause') toggleHeroPause();
     else if (b.dataset.fav) toggleFavorite(b.dataset.fav);
     else if (b.dataset.detail) openDetail(b.dataset.detail);
     else if (b.dataset.play) {
@@ -402,7 +374,5 @@
   window.addEventListener('filmviewschange',()=>{ if(page!=='watch') render(); });
   views.ready.then(()=>{ if(page!=='watch') render(); });
   document.addEventListener('visibilitychange',scheduleHero);
-  document.addEventListener('focusin',scheduleHero);
-  document.addEventListener('focusout',()=>setTimeout(scheduleHero,0));
   window.addEventListener('hashchange',route); route();
 })();
