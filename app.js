@@ -105,10 +105,11 @@
 }
   function newPage() {
  const type=kind==='movie'?'movie':kind==='series'?'series':'all';
- const items=sorted(recent(type));
- const tabs=[['new','Barchasi',kind==='all'],['new/movies','Kinolar',kind==='movie'],['new/series','Seriallar',kind==='series']];
+ const added=routeBase==='new/added';
+ const items=sorted(added?catalog.filter(x=>x.addedBatch===14):recent(type));
+ const tabs=[['new','Barchasi',kind==='all'&&!added],['new/movies','Kinolar',kind==='movie'],['new/series','Seriallar',kind==='series'],['new/added','Yangi qo‘shilgan',added]];
  return '<div class="content catalog-page"><div class="page-heading"><span class="eyebrow">Katalog</span>'+
-   '<h1 class="page-title">Yangi chiqqanlar</h1><p>So‘nggi uch yil ichida chiqqan kino va seriallar.</p></div>'+
+    '<h1 class="page-title">'+(added?'Yangi qo‘shilganlar':'Yangi chiqqanlar')+'</h1><p>'+(added?'Katalogga oxirgi qo‘shilgan kino va seriallar.':'So‘nggi uch yil ichida chiqqan kino va seriallar.')+'</p></div>'+
    '<nav class="new-tabs" aria-label="Asar turi">'+tabs.map(([url,label,active])=>'<a class="'+(active?'active':'')+'" href="#'+url+'" '+(active?'aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>'+
    '<div class="catalog-toolbar"><div><h2>Yangi asarlar</h2><span class="filter-count">'+items.length+' ta natija</span></div>'+sortControl(items)+'</div>'+
    (items.length?'<div class="cards">'+pageSlice(items).map(card).join('')+'</div>'+pager(items.length):'<p class="empty">Hozircha yangi asarlar yo‘q.</p>')+'</div>';
@@ -118,6 +119,7 @@
  const viewed=type=>byMetric(catalog.filter(x=>x.type===type),'views').slice(0,12);
  const hasViews=type=>catalog.some(x=>x.type===type&&views.count(x.id)>0);
  return hero()+'<div class="content">'+
+   section('Katalogga yangi qo‘shilganlar',byMetric(catalog.filter(x=>x.addedBatch===14),'year').slice(0,12),'Barchasi','new/added')+
    section('Yangi chiqqan kinolar',byMetric(recent('movie'),'year').slice(0,12),'Barchasi','new/movies')+
    section('Yangi chiqqan seriallar',byMetric(recent('series'),'year').slice(0,12),'Barchasi','new/series')+
    section('Yuqori IMDb reytingli kinolar',popular('movie'),'Barchasi','movies?s=rating')+
@@ -248,7 +250,7 @@
    try {genre=decodeURIComponent(slug||'');} catch {genre='';}
  } else if(next.startsWith('genre/')) {
    page='genre';try {genre=decodeURIComponent(next.slice(6));} catch {genre='';}
- } else if(['new','new/movies','new/series'].includes(next)) {
+ } else if(['new','new/movies','new/series','new/added'].includes(next)) {
    page='new';kind=next==='new/movies'?'movie':next==='new/series'?'series':'all';
  } else {
    page=['home','movies','series','favorites','genres'].includes(next)?next:'home';
