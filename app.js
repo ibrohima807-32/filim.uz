@@ -10,7 +10,7 @@
   let watchId='', watchSeason=1, watchEpisode=1;
   const PAGE_SIZE=24;
   let routeBase='home', pageParams=new URLSearchParams();
-  const featured = ['dune-part-two','the-batman','interstellar'];
+  const featured = ["dune-part-two","interstellar","inception","oppenheimer","the-batman","avatar-water","house-of-dragon","last-of-us","wednesday","game-of-thrones","stranger-things","sherlock","breaking-bad","chernobyl","shawshank","godfather","dark-knight","arcane","better-call-saul","return-king","the-office","fellowship-ring","fight-club","forrest-gump","friends","succession","two-towers","true-detective","black-mirror","dark","peaky-blinders","matrix","severance","shogun","spirited-away","green-mile","mandalorian","gladiator","mr-robot","parasite","the-bear","the-boys","departed","expanse","prestige","queens-gambit","whiplash","infinity-war","spider-verse","westworld","fallout","joker","lost","prison-break","loki","money-heist","truman-show","top-gun-maverick","mad-max-fury-road","silo","grand-budapest","walking-dead","blade-runner-2049","dune-2021","martian","arrival","witcher","everything-everywhere","mission-fallout","foundation","john-wick","night-agent","band-of-brothers","the-wire","sopranos","attack-titan","death-note","pulp-fiction","goodfellas","house-md","invincible","narcos","ted-lasso","dexter","mindhunter","se7en","the-crown","silence-lambs","community","demon-slayer","django","hannibal","jujutsu-kaisen","modern-family","person-of-interest","last-kingdom","lion-king","usual-suspects","vikings","endgame","brooklyn-nine-nine","coco","inglourious-basterds","memento","ozark","dark-knight-rises","castlevania","how-i-met","narcos-mexico","one-piece","outlander","legend-korra","the-pacific","batman-begins","jurassic-park","shutter-island","mentalist","wolf-wall-street","deathly-hallows","inside-out","no-way-home","big-bang-theory","deadpool","dexter-new-blood","guardians-galaxy","lucifer","avengers","revenant","elementary","iron-man","thor-ragnarok","hobbit","harry-potter","godzilla-minus-one","greys-anatomy","deadpool-wolverine","doctor-strange","inside-out-2","spider-man-2","the-100","catching-fire","spider-man","black-panther","tenet","hunger-games","wheel-of-time","avatar-airbender","transformers","percy-jackson","jurassic-world","pacific-rim","rings-of-power","schindlers-list","crash-landing","1883","house-cards","saving-private-ryan","yellowstone","all-of-us-dead","sweet-home","hill-house","intouchables","pianist","the-shining","1923","a-separation","kingdom","handmaids-tale","beautiful-mind","green-book","the-glory","sixth-sense","black-bird","day-jackal","beef","la-la-land","good-doctor","imitation-game","kings-speech","night-manager","pursuit-happyness","reply-1988","squid-game","alice-borderland","get-out","hateful-eight","the-notebook","social-network","from","midnight-mass","striped-pajamas","theory-everything","yellowjackets","blind-side","the-sandman","the-whale","quiet-place","the-conjuring","bly-manor","insidious"];
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = name => {
     const paths = {
@@ -59,14 +59,83 @@
   function section(title, items, link, target) {
     return '<section class="section"><div class="section-head"><h2>'+title+'</h2><a class="text-link" href="#'+esc(target)+'">'+link+' →</a></div><div class="cards">'+items.map(card).join('')+'</div></section>';
   }
-  function hero() {
-    const item = get(featured[slide]) || catalog[0];
-    const art = item.backdrop;
-    return '<section class="hero"><div class="hero-art" style="background-image:url('+esc(art)+')"></div><div class="hero-inner">'+
-      '<span class="eyebrow">Tavsiya etamiz</span><h1>'+esc(item.title)+'</h1>'+meta(item)+'<p>'+esc(item.description)+'</p>'+
-      '<div class="actions"><button class="primary" data-play="'+item.id+'">'+icon('play')+' Tomosha qilish</button><button class="secondary" data-detail="'+item.id+'">'+icon('info')+' Batafsil</button></div></div>'+
-      '<div class="hero-bottom" aria-label="Tavsiyalar">'+featured.map((id,i)=>'<button class="slide-dot '+(i===slide?'active':'')+'" data-slide="'+i+'" aria-label="'+esc(get(id).title)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+'</div></section>';
+  function heroContent(item) {
+    return '<span class="eyebrow">Tavsiya etamiz</span><h1>'+esc(item.title)+'</h1>'+meta(item)+
+      '<p>'+esc(item.description||'')+'</p><div class="actions"><button class="primary" data-play="'+item.id+'">'+icon('play')+' Tomosha qilish</button>'+
+      '<button class="secondary" data-detail="'+item.id+'">'+icon('info')+' Batafsil</button></div>';
   }
+  function heroControls() {
+    const start=Math.min(Math.max(slide-2,0),Math.max(featured.length-5,0));
+    const dots=Array.from({length:Math.min(5,featured.length)},(_,i)=>start+i);
+    return '<button class="hero-control" data-hero-control="prev" aria-label="Oldingi asar">‹</button>'+
+      dots.map(i=>'<button class="slide-dot '+(i===slide?'active':'')+'" data-slide="'+i+'" aria-label="'+esc(get(featured[i]).title)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+
+      '<button class="hero-control" data-hero-control="next" aria-label="Keyingi asar">›</button>'+
+      '<span class="hero-count">'+(slide+1)+' / '+featured.length+'</span>'+
+      '<button class="hero-control hero-pause" data-hero-control="pause" aria-label="'+(heroPaused?'Aylantirishni davom ettirish':'Aylantirishni to‘xtatish')+'">'+(heroPaused?'Davom':'Pauza')+'</button>';
+  }
+  function hero() {
+    const item=get(featured[slide]);
+    return '<section class="hero" aria-label="Tavsiyalar">'+
+      '<div class="hero-art hero-layer is-visible" style="background-image:url('+esc(item.backdrop)+')"></div>'+
+      '<div class="hero-art hero-layer" aria-hidden="true"></div>'+
+      '<div class="hero-inner">'+heroContent(item)+'</div>'+
+      '<div class="hero-bottom" role="group" aria-label="Tavsiyalarni boshqarish">'+heroControls()+'</div></section>';
+  }
+  const HERO_DELAY=4000;
+  let heroTimer, heroRequest=0;
+  const failedHeroSlides=new Set();
+  let heroPaused=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
+  function scheduleHero() {
+    clearTimeout(heroTimer);
+    const hero=document.querySelector('.hero');
+    if(page!=='home'||!hero||heroPaused||document.hidden||failedHeroSlides.size>=featured.length-1||
+      (hero.contains(document.activeElement)&&document.activeElement?.matches(':focus-visible')))return;
+    heroTimer=setTimeout(()=>goToSlide(slide+1),HERO_DELAY);
+  }
+  function goToSlide(index,manual=false) {
+    if(page!=='home')return;
+    const next=(index+featured.length)%featured.length;
+    if(next===slide){scheduleHero();return;}
+    if(failedHeroSlides.has(next)){
+      if(failedHeroSlides.size<featured.length-1)goToSlide(next+1,manual);
+      else scheduleHero();
+      return;
+    }
+    const item=get(featured[next]),request=++heroRequest, image=new Image();
+    clearTimeout(heroTimer);
+    image.onload=()=>{
+      if(request!==heroRequest||page!=='home')return;
+      const hero=document.querySelector('.hero');if(!hero)return;
+      const layers=[...hero.querySelectorAll('.hero-layer')];
+      const current=layers.find(el=>el.classList.contains('is-visible')),target=layers.find(el=>el!==current);
+      if(!current||!target)return;
+      const focus=document.activeElement;
+      const control=manual&&hero.contains(focus)?focus?.dataset?.heroControl:null;
+      const dot=manual&&hero.contains(focus)&&focus?.dataset?.slide!==undefined;
+      target.style.backgroundImage='url('+JSON.stringify(item.backdrop)+')';
+      target.classList.add('is-visible');current.classList.remove('is-visible');
+      slide=next;
+      hero.querySelector('.hero-inner').innerHTML=heroContent(item);
+      const controls=hero.querySelector('.hero-bottom');controls.innerHTML=heroControls();
+      if(control)controls.querySelector('[data-hero-control="'+control+'"]')?.focus({preventScroll:true});
+      else if(dot)controls.querySelector('[data-slide="'+slide+'"]')?.focus({preventScroll:true});
+      preloadHero();scheduleHero();
+    };
+    image.onerror=()=>{if(request===heroRequest){failedHeroSlides.add(next);if(manual)scheduleHero();else goToSlide(next+1);}};
+    image.src=item.backdrop;
+  }
+  function preloadHero() {
+    for(const offset of [1,2]) {
+      const img=new Image();img.src=get(featured[(slide+offset)%featured.length]).backdrop;
+    }
+  }
+  function toggleHeroPause() {
+    heroPaused=!heroPaused;
+    const controls=document.querySelector('.hero-bottom');
+    if(controls){controls.innerHTML=heroControls();controls.querySelector('[data-hero-control="pause"]')?.focus({preventScroll:true});}
+    scheduleHero();
+  }
+
   function recent(type='all') {
  const year=new Date().getFullYear();
  return catalog.filter(x=>(type==='all'||x.type===type)&&Number(x.year)>=year-2&&Number(x.year)<=year);
@@ -224,6 +293,8 @@
   }
   function render() {
     app.innerHTML = page==='home' ? home() : page==='genres' ? genresPage() : page==='genre' ? genrePage() : page==='new' ? newPage() : page==='watch' ? watchPage() : listing();
+    scheduleHero();
+    if(page==='home') preloadHero();
     if(page==='watch') {
       renderWatchStage();
       const id=watchId;
@@ -297,7 +368,10 @@
       document.querySelector('[data-sort="'+sort+'"]')?.focus();
     }
     else if (b.dataset.close) document.getElementById(b.dataset.close).close();
-    else if (b.dataset.slide!==undefined) { slide=Number(b.dataset.slide); render(); }
+    else if (b.dataset.slide!==undefined) goToSlide(Number(b.dataset.slide),true);
+    else if (b.dataset.heroControl==='prev') goToSlide(slide-1,true);
+    else if (b.dataset.heroControl==='next') goToSlide(slide+1,true);
+    else if (b.dataset.heroControl==='pause') toggleHeroPause();
     else if (b.dataset.fav) toggleFavorite(b.dataset.fav);
     else if (b.dataset.detail) openDetail(b.dataset.detail);
     else if (b.dataset.play) {
@@ -327,5 +401,8 @@
   },true);
   window.addEventListener('filmviewschange',()=>{ if(page!=='watch') render(); });
   views.ready.then(()=>{ if(page!=='watch') render(); });
+  document.addEventListener('visibilitychange',scheduleHero);
+  document.addEventListener('focusin',scheduleHero);
+  document.addEventListener('focusout',()=>setTimeout(scheduleHero,0));
   window.addEventListener('hashchange',route); route();
 })();
