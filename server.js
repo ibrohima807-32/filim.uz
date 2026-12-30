@@ -45,10 +45,10 @@ function current(req) {
   if(!s || s.expires<Date.now()) { if(s)sessions.delete(token); return null; }
   return accounts.find(a=>a.id===s.userId) || null;
 }
-function newSession(res,a) {
+function newSession(res,a,remember=false) {
   const token=crypto.randomBytes(32).toString('hex');
-  sessions.set(token,{userId:a.id,expires:Date.now()+SESSION_MS});
-  json(res,200,{user:publicUser(a)},{'Set-Cookie':'film_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800'+secureCookie});
+  sessions.set(token,{userId:a.id,expires:Date.now()+(remember?SESSION_MS:12*60*60*1000)});
+  json(res,200,{user:publicUser(a)},{'Set-Cookie':'film_session='+token+'; HttpOnly; SameSite=Strict; Path=/'+(remember?'; Max-Age=604800':'')+secureCookie});
 }
 function saveChange(fn) {
   const task=writes.then(async()=>{
@@ -158,7 +158,7 @@ async function api(req,res,url) {
   const actual=await scrypt(password,a?.salt || '00000000000000000000000000000000',64);
   const expected=a ? Buffer.from(a.hash,'hex') : Buffer.alloc(64);
   if(!a || expected.length!==actual.length || !crypto.timingSafeEqual(actual,expected)) return fail(res,401,'Email yoki parol noto‘g‘ri');
-  return newSession(res,a);
+  return newSession(res,a,b.remember===true);
 }
 async function serve(req,res,url) {
   if(!['GET','HEAD'].includes(req.method)) return fail(res,405,'Usul qo‘llanmaydi');
